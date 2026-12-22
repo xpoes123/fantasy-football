@@ -4,7 +4,7 @@ Run: python3 gradebook.py && python3 report_cards_2026.py <david-share dir>
 """
 import html, json, os, statistics as st, subprocess, sys
 from gradebook import POS
-from superlatives_2026 import ART, ASSETS, BASE, build_assets
+from superlatives_2026 import ART, ASSETS, BASE, build_assets, tabs
 from verdicts_2026 import V
 from whatwins import G, R
 
@@ -177,7 +177,7 @@ def page(k):
 <title>{e(title)}</title><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{desc}">
 <meta property="og:image" content="{BASE}{ASSETS}/{k}-cover.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/ui/ui.css"><style>{CSS}</style></head><body>
-<header class="hero"><img src="{ASSETS}/{k}-cover.jpg" alt=""><div><h1>{e(title)}</h1><p>{desc}</p></div></header><main>
+<header class="hero"><img src="{ASSETS}/{k}-cover.jpg" alt=""><div><h1>{e(title)}</h1><p>{desc}</p>{tabs(SLUG[k] + "-superlatives", "Report cards") if k != "tnt" else ""}</div></header><main>
 <h2 id="rankings">Final grades</h2>
 <p>There are two grades. <b>Season</b> is what happened. <b>Manager</b> takes out injury and schedule luck and grades what you controlled. In this league the split helped {e(up[0])} most ({up[1]['grade']} to {up[1]['mgrade']}) and hurt {e(down[0])} most ({down[1]['grade']} to {down[1]['mgrade']}).</p>
 <div class="scroll"><table class="rank"><tr><th></th><th>Team</th><th>Season</th><th>Manager</th><th>Record</th><th>Vs everyone</th>{"".join(f"<th>{l}</th>" for l in PART.values())}<th class="n">Schedule<br>luck (wins)</th><th class="n">Injury cost<br>(vs average)</th></tr>{rank}</table></div>
@@ -212,25 +212,6 @@ def page(k):
 <p class="sm" style="margin-top:48px">Data and avatars from Sleeper. Cover art is AI-generated.</p></main></body></html>"""
 
 
-def hub():
-    """One link for everything: a card per league pointing at its report cards and superlatives."""
-    cards = ""
-    for k, s in SLUG.items():
-        T = sorted(G[k]["teams"].items(), key=lambda z: z[1]["rank"]); u = f"{DATE}-{s}"
-        sup = f'<a href="{u}-superlatives.html">Superlatives</a>' if k != "tnt" else ""
-        cards += (f'<section><a href="{u}-report-cards.html"><img src="{ASSETS}/{k}-cover.jpg" alt=""></a><h2>{e(G[k]["name"].replace("🪓", "").strip())}</h2>'
-                  f'<p class="t2">{len(T)} teams. Top of the class: {e(T[0][0])}, {T[0][1]["grade"]}.</p><p class="go"><a href="{u}-report-cards.html">Report cards</a>{sup}</p></section>')
-    title, desc = "Fantasy Football 2026 Report Cards", "Season grades for all 46 teams in four leagues. Pick yours."
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title}</title><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}">
-<meta property="og:image" content="{BASE}{ASSETS}/poverty-cover.jpg"><meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/ui/ui.css"><style>{CSS}
-main{{padding-top:var(--space-7)}}.hub{{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-6);margin-top:var(--space-6)}}
-.hub img{{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 25%;border-radius:var(--radius)}}.hub h2{{font-size:26px;margin:var(--space-3) 0 var(--space-1)}}.hub p{{margin:0}}
-.go{{display:flex;gap:var(--space-5);font-weight:600}}.go a{{padding:var(--space-3) 0}}@media(max-width:760px){{.hub{{grid-template-columns:1fr}}}}</style></head>
-<body><main><h1>{title}</h1><p class="lead">{desc}</p><div class="hub">{cards}</div></main></body></html>"""
-
-
 if __name__ == "__main__":
     share = os.path.abspath(sys.argv[1]); sys.path.insert(0, share)
     from app import manifest
@@ -249,9 +230,4 @@ if __name__ == "__main__":
         manifest.upsert_page(d, {"file": rel, "project": "fantasy-football", "date": DATE, "title": f"{G[k]['name']} Report Cards 2026", "tag": "grades",
                                  "visibility": "unlisted", "bare": True, "password": None, "redirect_from": []})
         print("https://share.djiang.xyz/" + rel)
-    rel = f"fantasy-football/{DATE}-report-cards.html"
-    open(os.path.join(share, rel), "w").write(hub())
-    manifest.upsert_page(d, {"file": rel, "project": "fantasy-football", "date": DATE, "title": "Fantasy Football 2026 Report Cards", "tag": "grades",
-                             "visibility": "unlisted", "bare": True, "password": None, "redirect_from": []})
-    print("https://share.djiang.xyz/" + rel)
     manifest.save(d)

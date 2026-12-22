@@ -114,6 +114,13 @@ def spans(n):
     return ["full"] + [""] * (rest - halves) + ["half"] * halves
 
 
+def tabs(slug, here):
+    """Switch between a league's two pages, so one link covers both. `slug` ends in -superlatives."""
+    pages = {"Report cards": slug.replace("-superlatives", "-report-cards"), "Superlatives": slug}
+    return '<nav style="display:flex;gap:var(--space-3);margin-top:var(--space-4)">' + "".join(
+        f'<a class="ui-btn{" ui-btn--primary" if t == here else ""}" href="{DATE}-{u}.html"{" aria-current=page" if t == here else ""}>{t}</a>' for t, u in pages.items()) + "</nav>"
+
+
 def render(slug, league, alive, awards, records):
     e, key = html.escape, KEYS[slug]
     names = [a[1] for a in awards]
@@ -135,7 +142,7 @@ def render(slug, league, alive, awards, records):
 <title>{e(title)}</title><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{desc}">
 <meta property="og:image" content="{BASE}{ASSETS}/{key}-cover.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/ui/ui.css"><style>{CSS}</style></head><body>
-<header class="hero"><img src="{ASSETS}/{key}-cover.jpg" alt=""><div><h1>{e(title)}</h1><p>{desc}</p></div></header>
+<header class="hero"><img src="{ASSETS}/{key}-cover.jpg" alt=""><div><h1>{e(title)}</h1><p>{desc}</p>{tabs(slug, "Superlatives")}</div></header>
 <main><section class="awards">{cards}</section>
 <h3>League records</h3><dl>{recs}</dl>
 <p class="foot">Season stats and records cover Weeks 1 to 14. Playoff notes go through Week 15. Player totals are full PPR points this season. Data and avatars from Sleeper. Card art is AI-generated.</p>
