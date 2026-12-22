@@ -34,6 +34,7 @@ ART = {
     "sharp-TzNamsey": "a phoenix in football pads rising from a pile of ashes and broken helmets, wings of flame spread wide over the field, football under one wing",
     "sharp-StatsstatsstatS": "a scrappy little mouse in a sparkling ball gown and football helmet, sprinting down palace steps holding a football, one glass football cleat left behind, pumpkin carriage and midnight clock without numerals",
     "sharp-retraso": "a luxurious golden throne-like sideline bench where superhero-muscled animal players in glowing armor sit bored, while a confused small goat stands alone on the field",
+    "tnt-cover": "a rowdy trading-floor of animal football players (bull, bear, fox, goat) in shoulder pads shouting and swapping helmets and footballs across a bargaining table set on the fifty yard line, an axe embedded in the table, dramatic stadium lights",
     "fde-cover": "a squad of animal software engineers (beaver, octopus, otter, robot dog) in football pads and headsets, in a football stadium whose walls are glowing server racks, charging forward with a rocket-powered football, dramatic hero pose",
     "fde-milanmardia": "a dignified skeleton of a dinosaur in a football helmet sitting on a sideline bench covered in cobwebs and moss, a single golden zero-shaped donut on a velvet pedestal under a spotlight",
     "fde-mdjorup": "a gigantic armored rhino football player with exactly three tiny band-aids, standing unshaken with arms crossed as defenders bounce off, epic sunset",
