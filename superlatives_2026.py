@@ -2,7 +2,8 @@
 
 Run: python3 superlatives_2026.py <david-share dir>   writes one page per league + manifest entries
 """
-import html, os, sys
+import glob, html, os, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 DATE = "2026-12-22"
 # (award, winner, big stat, stat label, why). First entry is the featured card.
@@ -52,63 +53,120 @@ PAGES = {
         ], [("Highest score", "217.56", "nickmhealey, Week 5"), ("Lowest score", "28.70", "milanmardia, Week 8"), ("Closest game", "1.74", "kramericaaa over djphilth, Week 14"), ("Biggest blowout", "158.92", "xpoes over milanmardia, Week 10")]),
 }
 
+KEYS = {"poverty-franchises-superlatives": "poverty", "sharplabers-superlatives": "sharp", "fantasy-deployed-engineering-superlatives": "fde"}
+ART = os.path.expanduser("~/data/fantasy-football/superlatives-art")   # png art from superlatives_art.py, av/ = Sleeper avatars
+ASSETS = "superlatives-2026"
+BASE = "https://share.djiang.xyz/fantasy-football/"
+
 CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:var(--fs-body);line-height:1.5}
-main{max-width:920px;margin:0 auto;padding:var(--space-7) var(--space-4)}
-h1{font:500 clamp(34px,7vw,56px)/1.05 var(--font-serif);margin:0 0 var(--space-3);text-wrap:balance}
-.sub{color:var(--text-2);margin:0 0 var(--space-6);max-width:60ch}
-.awards{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--space-3)}
-.a{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);display:flex;flex-direction:column}
-.a:first-child,.a.wide{grid-column:1/-1}
-.a h2{font:italic 500 23px/1.2 var(--font-serif);margin:0 0 var(--space-1);text-wrap:balance}
-.who{color:var(--text-2);display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;overflow-wrap:anywhere}
-.big{font-size:32px;font-weight:600;line-height:1.1;margin-top:var(--space-4);font-variant-numeric:tabular-nums}
-.a:first-child h2{font-size:32px}.a:first-child .big{font-size:56px;color:var(--accent)}
-.lab{color:var(--muted);font-size:var(--fs-small);margin-top:var(--space-1)}
-.why{margin:var(--space-3) 0 0;color:var(--text-2);max-width:62ch}
-h3{font:500 28px/1.2 var(--font-serif);margin:var(--space-7) 0 var(--space-3)}
-dl{margin:0;border-top:1px solid var(--line)}
-dl div{display:grid;grid-template-columns:150px 90px 1fr;gap:var(--space-3);padding:var(--space-3) 0;border-bottom:1px solid var(--line)}
-dt{color:var(--muted)}dd{margin:0;color:var(--text-2)}dd.v{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,var(--bg) 2%,color-mix(in srgb,var(--bg) 70%,transparent) 28%,transparent 62%)}
+.hero div{position:relative;z-index:1;width:100%;max-width:1160px;margin:0 auto;padding:var(--space-6) var(--space-4)}
+h1{font-weight:700;font-size:clamp(38px,8vw,88px);line-height:.95;letter-spacing:-.03em;margin:0;text-wrap:balance}
+.hero p{margin:var(--space-3) 0 0;font-size:var(--fs-lead)}
+main{max-width:1160px;margin:0 auto;padding:var(--space-4) var(--space-4) var(--space-7)}
+.awards{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--space-4);perspective:1400px}
+.a{grid-column:span 2;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius-xl);overflow:hidden;display:flex;flex-direction:column;position:relative;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
+.a.half{grid-column:span 3}
+.a.full{grid-column:1/-1;display:grid;grid-template-columns:3fr 2fr}
+.art{position:relative;overflow:hidden}
+.art img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.a.full .art img{height:100%}
+.shine{position:absolute;inset:0;pointer-events:none;opacity:var(--on,0);transition:opacity .2s;mix-blend-mode:color-dodge;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--text) 45%,transparent),transparent 45%),linear-gradient(115deg,transparent 20%,color-mix(in srgb,var(--info) 40%,transparent) 38%,color-mix(in srgb,var(--accent) 45%,transparent) 50%,color-mix(in srgb,var(--bad) 40%,transparent) 62%,transparent 80%)}
+.body{padding:0 var(--space-5) var(--space-5);display:flex;flex-direction:column;flex:1}
+.a.full .body{justify-content:center;padding:var(--space-5)}
+.who{display:flex;align-items:flex-end;gap:var(--space-3);margin-top:-34px;position:relative;z-index:1;font-weight:600;font-size:var(--fs-lead);min-width:0}
+.a.full .who{margin-top:0;align-items:center}
+.who span.n{overflow-wrap:anywhere;min-width:0}
+.av{flex:none;width:68px;height:68px;border-radius:var(--radius-pill);border:4px solid var(--surface);background:var(--surface-3);object-fit:cover;display:grid;place-items:center;font-size:var(--fs-title);color:var(--text)}
+.who .ui-pill{margin-bottom:3px;white-space:nowrap}
+.a h2{font-weight:700;font-size:25px;line-height:1.1;letter-spacing:-.02em;margin:var(--space-3) 0 0;text-wrap:balance}
+.a.full h2{font-size:clamp(28px,4vw,44px)}
+.big{font-size:38px;font-weight:700;line-height:1.05;margin-top:var(--space-4);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.a.full .big{font-size:clamp(56px,8vw,88px);color:var(--accent)}
+.lab{color:var(--text-2);font-size:var(--fs-small);margin-top:var(--space-1)}
+.why{margin:var(--space-3) 0 0;color:var(--text-2)}
+h3{font-weight:700;font-size:32px;letter-spacing:-.02em;margin:var(--space-7) 0 var(--space-3)}
+dl{margin:0;display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-4)}
+dl div{border-top:2px solid var(--line-2);padding-top:var(--space-3);display:flex;flex-direction:column}
+dt{color:var(--text-2)}dd{margin:0;color:var(--text-2)}dd.v{color:var(--text);font-weight:700;font-size:34px;line-height:1.2;font-variant-numeric:tabular-nums}
 .foot{color:var(--muted);font-size:var(--fs-small);margin-top:var(--space-6);max-width:68ch}
-@media(max-width:640px){main{padding-top:var(--space-6)}.awards{grid-template-columns:1fr}dl div{grid-template-columns:1fr auto}dl dd:last-child{grid-column:1/-1}.a{padding:var(--space-4)}}
+@media(max-width:900px){.a,.a.half{grid-column:span 3}.awards .a.last{grid-column:1/-1}dl{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.hero{min-height:62vh}.awards{display:flex;flex-direction:column}.a.full{display:flex}.a.full .art img{height:auto}.a.full .body{padding:0 var(--space-5) var(--space-5)}.a.full .who{margin-top:-34px;align-items:flex-end}}
+@media(prefers-reduced-motion:reduce){.a{transform:none;transition:none}}
+"""
+
+JS = """
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches)document.querySelectorAll('.a').forEach(c=>{
+c.onpointermove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,k=c.classList.contains('full')?4:9;
+c.style.cssText=`--ry:${(x-.5)*k}deg;--rx:${(.5-y)*k}deg;--mx:${x*100}%;--my:${y*100}%;--on:.55`};
+c.onpointerleave=()=>{c.style.cssText=''}})
 """
 
 
-def render(league, alive, awards, records):
-    e = html.escape
+def spans(n):
+    """Card classes: one full-width card, then rows of 3, ending in rows of 2 where needed so there are no gaps."""
+    rest = n - 1
+    halves = {0: 0, 1: 4, 2: 2}[rest % 3]
+    return ["full"] + [""] * (rest - halves) + ["half"] * halves
+
+
+def render(slug, league, alive, awards, records):
+    e, key = html.escape, KEYS[slug]
     names = [a[1] for a in awards]
     assert len(set(names)) == len(names) and alive <= set(names), league
-    cards = "".join(
-        f'<article class="a{" wide" if i == len(awards) - 1 and len(awards) % 2 == 0 else ""}"><h2>{e(t)}</h2><div class="who">{e(w)}'
-        + ('<span class="ui-pill ui-pill--ok">still alive</span>' if w in alive else "")
-        + f'</div><div class="big">{e(b)}</div><div class="lab">{e(l)}</div><p class="why">{e(y)}</p></article>'
-        for i, (t, w, b, l, y) in enumerate(awards))
+    cards = ""
+    for i, ((t, w, b, l, y), c) in enumerate(zip(awards, spans(len(awards)))):
+        assert os.path.exists(f"{ART}/{key}-{w}.png"), w
+        av = (f'<img class="av" src="{ASSETS}/av/{key}-{w}.webp" alt="">' if os.path.exists(f"{ART}/av/{key}-{w}.webp")
+              else f'<span class="av" aria-hidden="true">{e(w[0].upper())}</span>')
+        last = " last" if i == len(awards) - 1 and len(awards) % 2 == 0 else ""
+        cards += (f'<article class="a {c}{last}"><div class="art"><img src="{ASSETS}/{key}-{w}.webp" alt="" width="1000" height="750"'
+                  f'{" loading=lazy" if i > 2 else ""}><div class="shine"></div></div><div class="body"><div class="who">{av}<span class="n">{e(w)}</span>'
+                  + ('<span class="ui-pill ui-pill--ok">still alive</span>' if w in alive else "")
+                  + f'</div><h2>{e(t)}</h2><div class="big">{e(b)}</div><div class="lab">{e(l)}</div><p class="why">{e(y)}</p></div></article>')
     recs = "".join(f'<div><dt>{e(k)}</dt><dd class="v">{e(v)}</dd><dd>{e(x)}</dd></div>' for k, v, x in records)
     title = f"{league} Superlatives 2026"
-    desc = f"One award for each of the {len(awards)} teams."
+    desc = f"{len(awards)} teams, {len(awards)} awards. Everyone gets one, deserved or not."
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{desc}">
-<link rel="stylesheet" href="/ui/ui.css"><style>{CSS}</style></head><body><main>
-<h1>{e(title)}</h1><p class="sub">{desc} Everyone gets one, deserved or not.</p>
-<section class="awards">{cards}</section>
+<meta property="og:image" content="{BASE}{ASSETS}/{key}-cover.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/ui/ui.css"><style>{CSS}</style></head><body>
+<header class="hero"><img src="{ASSETS}/{key}-cover.jpg" alt=""><div><h1>{e(title)}</h1><p>{desc}</p></div></header>
+<main><section class="awards">{cards}</section>
 <h3>League records</h3><dl>{recs}</dl>
-<p class="foot">Season stats and records cover Weeks 1 to 14. Playoff notes go through Week 15. Player totals are full PPR points this season. Data from Sleeper.</p>
-</main></body></html>"""
+<p class="foot">Season stats and records cover Weeks 1 to 14. Playoff notes go through Week 15. Player totals are full PPR points this season. Data and avatars from Sleeper. Card art is AI-generated.</p>
+</main><script>{JS}</script></body></html>"""
+
+
+def build_assets(dst):
+    os.makedirs(dst + "/av", exist_ok=True)
+    jobs = []
+    for f in glob.glob(ART + "/*.png"):
+        n = os.path.basename(f)[:-4]
+        size, ext = ("1344x", "jpg") if n.endswith("cover") else ("1000x", "webp")
+        jobs.append(["magick", f, "-resize", size, "-quality", "82", f"{dst}/{n}.{ext}"])
+    for f in glob.glob(ART + "/av/*.webp"):
+        shutil.copy(f, dst + "/av/")
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(lambda j: subprocess.run(j, check=True), jobs))
 
 
 if __name__ == "__main__":
     share = os.path.abspath(sys.argv[1])
     sys.path.insert(0, share)
     from app import manifest
+    build_assets(f"{share}/fantasy-football/{ASSETS}")
     d = manifest.load()
     for slug, (league, n, alive, awards, records) in PAGES.items():
         assert len(awards) == n, league
         rel = f"fantasy-football/{DATE}-{slug}.html"
         with open(os.path.join(share, rel), "w") as f:
-            f.write(render(league, alive, awards, records))
+            f.write(render(slug, league, alive, awards, records))
         manifest.upsert_page(d, {"file": rel, "project": "fantasy-football", "date": DATE, "title": f"{league} Superlatives 2026",
-                                 "tag": "report", "visibility": "unlisted", "password": None, "redirect_from": []})
+                                 "tag": "report", "visibility": "unlisted", "bare": True, "password": None, "redirect_from": []})
         print("https://share.djiang.xyz/" + rel)
     manifest.save(d)
